@@ -407,6 +407,7 @@
 
     let hasLoadedDocs = false;
     let isBusy = false;
+    let isAsking = false;
 
     function updateSelectionSummary() {
       const count = pdfInput.files ? pdfInput.files.length : 0;
@@ -465,7 +466,7 @@
       uploadBtn.disabled = isBusy;
       questionInput.disabled = isBusy || !hasLoadedDocs;
       askBtn.disabled = isBusy || !hasLoadedDocs;
-      askBtn.textContent = isBusy && !questionInput.disabled ? "Thinking..." : "Ask";
+      askBtn.textContent = isAsking ? "Thinking..." : "Ask";
     }
 
     function autoResize(el) {
@@ -707,6 +708,7 @@
       autoResize(questionInput);
 
       isBusy = true;
+      isAsking = true;
       askBtn.textContent = "Thinking...";
       syncControls();
 
@@ -723,6 +725,7 @@
         addMessage(`Error: ${err.message}`, "error");
       } finally {
         isBusy = false;
+        isAsking = false;
         syncControls();
         questionInput.focus();
       }
