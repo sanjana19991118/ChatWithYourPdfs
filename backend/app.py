@@ -1,4 +1,5 @@
 from io import BytesIO
+import logging
 import os
 from pathlib import Path
 
@@ -8,10 +9,13 @@ from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from google import genai
+from google.genai.errors import APIError
 import numpy as np
 from pydantic import BaseModel
 from pypdf import PdfReader
 from sentence_transformers import SentenceTransformer
+
+logger = logging.getLogger(__name__)
 
 # Load environment variables from .env in the project root
 load_dotenv()
@@ -92,10 +96,18 @@ Excerpts:
 
 Question: {question}"""
 
-    response = client.models.generate_content(
-        model="gemini-3.8-flash",
-        contents=prompt,
-    )
+    try:
+        response = client.models.generate_content(
+            model="gemini-3.8-flash",
+            contents=prompt,
+        )
+    except APIError as exc:
+        logger.exception("Gemini API request failed")
+        raise HTTPException(
+            status_code=502,
+            detail=f"Gemini API request failed: {exc}",
+        ) from exc
+
     return response.text or "No response generated."
 
 

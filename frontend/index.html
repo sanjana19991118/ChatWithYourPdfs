@@ -357,9 +357,41 @@
   </main>
 
   <script>
-    const API_URL = window.location.origin.startsWith("http")
-      ? window.location.origin
-      : "http://127.0.0.1:8000";
+    const pageUrl = new URL(window.location.href);
+    const isLocalHost = ["localhost", "127.0.0.1"].includes(pageUrl.hostname);
+    const API_URL = isLocalHost
+      ? "http://127.0.0.1:8000"
+      : pageUrl.origin;
+
+    async function readApiResponse(response) {
+      const body = await response.text();
+      let data;
+
+      try {
+        data = body.trim() ? JSON.parse(body) : null;
+      } catch {
+        const preview = body.trim().slice(0, 200);
+        throw new Error(
+          `Server returned a non-JSON response (HTTP ${response.status}) from ${response.url}` +
+          (preview ? `: ${preview}` : ". Check the backend or deployment logs.")
+        );
+      }
+
+      if (data === null) {
+        throw new Error(
+          `Server returned an empty response (HTTP ${response.status}) from ${response.url}. ` +
+          "Check that the API route is deployed and the backend is running."
+        );
+      }
+
+      if (!response.ok) {
+        throw new Error(
+          data?.detail || `Request failed (HTTP ${response.status}) from ${response.url}.`
+        );
+      }
+
+      return data;
+    }
 
     const pdfInput = document.getElementById("pdfInput");
     const dropzone = document.getElementById("dropzone");
@@ -604,8 +636,7 @@
 
       try {
         const res = await fetch(`${API_URL}/reset`, { method: "POST" });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.detail || "Failed to reset");
+        await readApiResponse(res);
 
         hasLoadedDocs = false;
         renderFileChips([]);
@@ -642,8 +673,7 @@
           method: "POST",
           body: formData,
         });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.detail || "Upload failed");
+        const data = await readApiResponse(res);
 
         const files = data.files || [];
         hasLoadedDocs = files.length > 0;
@@ -686,8 +716,7 @@
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ question }),
         });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.detail || "Failed to get answer");
+        const data = await readApiResponse(res);
 
         addMessage(data.answer, "bot", data.sources || []);
       } catch (err) {
