@@ -1,0 +1,16 @@
+[project]
+name = "chat-with-your-pdfs"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+  "fastapi",
+  "pypdf",
+  "sentence-transformers",
+  "faiss-cpu",
+  "numpy",
+  "google-genai",
+  "python-dotenv",
+]
+
+[tool.vercel]
+entrypoint = "backend.app:app"
