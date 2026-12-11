@@ -5,6 +5,712 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Chat With Your PDFs</title>
   <style>
+    :root {
+      --bg: #f4f6f9;
+      --surface: #ffffff;
+      --surface-subtle: #f1f4f8;
+      --ink: #14181f;
+      --muted: #556070;
+      --border: #14181f;
+      --border-soft: #d6dde6;
+      --accent: #9ce0be;
+      --accent-hover: #84d4ad;
+      --user-bg: #e3ecff;
+      --danger-bg: #ffe7e7;
+      --danger-ink: #8f1d1d;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 1.5rem 1rem 2.5rem;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.5;
+    }
+
+    .app {
+      max-width: 840px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      padding: 1.1rem 1.25rem;
+      box-shadow: 0 3px 0 var(--border);
+    }
+
+    .header-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+      margin-bottom: 0.85rem;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 1.3rem;
+      letter-spacing: -0.01em;
+    }
+
+    .badge {
+      display: inline-block;
+      font-size: 0.75rem;
+      font-weight: 700;
+      background: var(--accent);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 0.15rem 0.55rem;
+      margin-left: 0.45rem;
+      vertical-align: middle;
+    }
+
+    .row {
+      display: flex;
+      gap: 0.55rem;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    button {
+      font: inherit;
+      font-weight: 600;
+      font-size: 0.9rem;
+      background: var(--accent);
+      color: var(--ink);
+      border: 1.5px solid var(--border);
+      border-radius: 8px;
+      padding: 0.55rem 0.95rem;
+      cursor: pointer;
+      transition: background 0.15s ease, transform 0.08s ease;
+    }
+
+    button:hover:not(:disabled) {
+      background: var(--accent-hover);
+    }
+
+    button:active:not(:disabled) {
+      transform: translateY(1px);
+    }
+
+    button.secondary {
+      background: var(--surface-subtle);
+    }
+
+    button.secondary:hover:not(:disabled) {
+      background: #e4e9f0;
+    }
+
+    button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .dropzone {
+      border: 1.5px dashed #6b7785;
+      border-radius: 10px;
+      padding: 0.85rem 1rem;
+      background: var(--surface-subtle);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .dropzone.dragover {
+      border-color: var(--border);
+      background: #e6f7ee;
+    }
+
+    .dropzone-hint {
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
+
+    .status {
+      margin-top: 0.65rem;
+      font-size: 0.88rem;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+    }
+
+    .status.error {
+      color: var(--danger-ink);
+      font-weight: 600;
+    }
+
+    .spinner {
+      width: 14px;
+      height: 14px;
+      border: 2px solid #cbd5e1;
+      border-top-color: var(--border);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      flex-shrink: 0;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .file-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+      margin-top: 0.65rem;
+    }
+
+    .chip {
+      background: #e7f8ef;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 0.2rem 0.65rem;
+      font-size: 0.8rem;
+      font-weight: 600;
+    }
+
+    .chat-box {
+      min-height: 300px;
+      max-height: 480px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 0.8rem;
+      padding-right: 0.2rem;
+    }
+
+    .empty-state {
+      margin: auto;
+      text-align: center;
+      color: var(--muted);
+      max-width: 420px;
+      padding: 2rem 0.5rem;
+      font-size: 0.92rem;
+    }
+
+    .msg {
+      padding: 0.75rem 1rem;
+      border-radius: 10px;
+      max-width: 88%;
+      word-break: break-word;
+    }
+
+    .msg.user {
+      background: var(--user-bg);
+      border: 1px solid #b9ccf5;
+      align-self: flex-end;
+      white-space: pre-wrap;
+    }
+
+    .msg.bot {
+      background: var(--surface-subtle);
+      border: 1px solid var(--border-soft);
+      align-self: flex-start;
+    }
+
+    .msg.error {
+      background: var(--danger-bg);
+      border: 1px solid #e6a8a8;
+      color: var(--danger-ink);
+      align-self: flex-start;
+    }
+
+    .msg-body p {
+      margin: 0 0 0.5rem;
+    }
+
+    .msg-body p:last-child {
+      margin-bottom: 0;
+    }
+
+    .msg-body ul, .msg-body ol {
+      margin: 0.25rem 0 0.6rem 1.25rem;
+      padding: 0;
+    }
+
+    .msg-body li {
+      margin-bottom: 0.2rem;
+    }
+
+    .msg-body code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.86em;
+      background: rgba(20, 24, 31, 0.08);
+      padding: 0.1rem 0.35rem;
+      border-radius: 4px;
+    }
+
+    .sources {
+      margin-top: 0.6rem;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+      align-items: center;
+    }
+
+    .sources-label {
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: #26543b;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    .source-tag {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: #1f4b34;
+      background: #dff4e9;
+      border: 1px solid #79b897;
+      border-radius: 6px;
+      padding: 0.12rem 0.5rem;
+    }
+
+    .composer {
+      display: flex;
+      gap: 0.55rem;
+      margin-top: 0.85rem;
+      align-items: flex-end;
+    }
+
+    textarea {
+      flex: 1;
+      resize: none;
+      min-height: 44px;
+      max-height: 130px;
+      padding: 0.6rem 0.75rem;
+      border: 1.5px solid var(--border);
+      border-radius: 8px;
+      font: inherit;
+      font-size: 0.95rem;
+      line-height: 1.4;
+    }
+
+    textarea:focus, button:focus-visible, input:focus-visible {
+      outline: 2.5px solid #2b6cb0;
+      outline-offset: 1px;
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <section class="card">
+      <div class="header-row">
+        <div>
+          <h1>Chat With Your PDFs <span class="badge">RAG + FAISS</span></h1>
+        </div>
+        <div class="row">
+          <button type="button" class="secondary" id="clearChatBtn" onclick="clearChat()">Clear Chat</button>
+          <button type="button" class="secondary" id="resetAllBtn" onclick="resetAll()">Reset PDFs</button>
+        </div>
+      </div>
+
+      <div id="dropzone" class="dropzone">
+        <div class="row">
+          <input type="file" id="pdfInput" accept="application/pdf,.pdf" multiple />
+          <span id="selectionSummary" class="dropzone-hint">or drag &amp; drop PDF files here</span>
+        </div>
+        <button type="button" id="uploadBtn" onclick="uploadPDFs()">Process PDF(s)</button>
+      </div>
+
+      <div id="statusRow" class="status">
+        <span id="statusText">Upload one or more text-based PDFs to get started.</span>
+      </div>
+
+      <div id="fileList" class="file-chips" aria-label="Loaded PDF files"></div>
+    </section>
+
+    <section class="card">
+      <div id="chat" class="chat-box" aria-live="polite">
+        <div id="emptyState" class="empty-state">
+          Upload your lecture notes or study PDFs above, then ask questions. Answers include the source file and page number.
+        </div>
+      </div>
+
+      <form id="askForm" class="composer" onsubmit="askQuestion(event)">
+        <textarea
+          id="questionInput"
+          rows="1"
+          placeholder="Ask a question about your PDFs... (Enter to send, Shift+Enter for new line)"
+          disabled
+          onkeydown="handleKeyDown(event)"
+          oninput="autoResize(this)"
+        ></textarea>
+        <button type="submit" id="askBtn" disabled>Ask</button>
+      </form>
+    </section>
+  </main>
+
+  <script>
+    const API_URL = window.location.origin.startsWith("http")
+      ? window.location.origin
+      : "http://127.0.0.1:8000";
+
+    const pdfInput = document.getElementById("pdfInput");
+    const dropzone = document.getElementById("dropzone");
+    const selectionSummary = document.getElementById("selectionSummary");
+    const uploadBtn = document.getElementById("uploadBtn");
+    const statusRow = document.getElementById("statusRow");
+    const statusText = document.getElementById("statusText");
+    const fileList = document.getElementById("fileList");
+    const chat = document.getElementById("chat");
+    const emptyState = document.getElementById("emptyState");
+    const questionInput = document.getElementById("questionInput");
+    const askBtn = document.getElementById("askBtn");
+
+    let hasLoadedDocs = false;
+    let isBusy = false;
+
+    function updateSelectionSummary() {
+      const count = pdfInput.files ? pdfInput.files.length : 0;
+      if (count === 0) {
+        selectionSummary.textContent = "or drag & drop PDF files here";
+      } else if (count === 1) {
+        selectionSummary.textContent = `Selected: ${pdfInput.files[0].name}`;
+      } else {
+        selectionSummary.textContent = `${count} PDF files selected`;
+      }
+    }
+
+    pdfInput.addEventListener("change", updateSelectionSummary);
+
+    ["dragenter", "dragover"].forEach((evt) => {
+      dropzone.addEventListener(evt, (e) => {
+        e.preventDefault();
+        dropzone.classList.add("dragover");
+      });
+    });
+
+    ["dragleave", "drop"].forEach((evt) => {
+      dropzone.addEventListener(evt, (e) => {
+        e.preventDefault();
+        dropzone.classList.remove("dragover");
+      });
+    });
+
+    dropzone.addEventListener("drop", (e) => {
+      const files = e.dataTransfer?.files;
+      if (!files || !files.length) return;
+      const dt = new DataTransfer();
+      for (const f of files) {
+        if (f.name.toLowerCase().endsWith(".pdf") || f.type === "application/pdf") {
+          dt.items.add(f);
+        }
+      }
+      pdfInput.files = dt.files;
+      updateSelectionSummary();
+    });
+
+    function setStatus(message, { loading = false, error = false } = {}) {
+      statusRow.className = error ? "status error" : "status";
+      const existingSpinner = statusRow.querySelector(".spinner");
+      if (loading && !existingSpinner) {
+        const sp = document.createElement("span");
+        sp.className = "spinner";
+        statusRow.prepend(sp);
+      } else if (!loading && existingSpinner) {
+        existingSpinner.remove();
+      }
+      statusText.textContent = message;
+    }
+
+    function syncControls() {
+      uploadBtn.disabled = isBusy;
+      questionInput.disabled = isBusy || !hasLoadedDocs;
+      askBtn.disabled = isBusy || !hasLoadedDocs;
+      askBtn.textContent = isBusy && !questionInput.disabled ? "Thinking..." : "Ask";
+    }
+
+    function autoResize(el) {
+      el.style.height = "auto";
+      el.style.height = Math.min(el.scrollHeight, 130) + "px";
+    }
+
+    function handleKeyDown(e) {
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        document.getElementById("askForm").requestSubmit();
+      }
+    }
+
+    function renderFileChips(files) {
+      fileList.innerHTML = "";
+      files.forEach((name) => {
+        const chip = document.createElement("span");
+        chip.className = "chip";
+        chip.textContent = name;
+        fileList.appendChild(chip);
+      });
+    }
+
+    // Safe inline formatting: **bold**, *italic*, `code` using DOM nodes (no raw HTML injection)
+    function appendFormattedInline(parent, text) {
+      const tokenRegex = /(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`)/g;
+      let lastIndex = 0;
+      let match;
+
+      while ((match = tokenRegex.exec(text)) !== null) {
+        if (match.index > lastIndex) {
+          parent.appendChild(document.createTextNode(text.slice(lastIndex, match.index)));
+        }
+        const token = match[0];
+        if (token.startsWith("**") && token.endsWith("**")) {
+          const strong = document.createElement("strong");
+          strong.textContent = token.slice(2, -2);
+          parent.appendChild(strong);
+        } else if (token.startsWith("*") && token.endsWith("*")) {
+          const em = document.createElement("em");
+          em.textContent = token.slice(1, -1);
+          parent.appendChild(em);
+        } else if (token.startsWith("`") && token.endsWith("`")) {
+          const code = document.createElement("code");
+          code.textContent = token.slice(1, -1);
+          parent.appendChild(code);
+        }
+        lastIndex = tokenRegex.lastIndex;
+      }
+
+      if (lastIndex < text.length) {
+        parent.appendChild(document.createTextNode(text.slice(lastIndex)));
+      }
+    }
+
+    function renderMarkdownLite(container, markdownText) {
+      const lines = markdownText.replace(/\r\n/g, "\n").split("\n");
+      let currentList = null;
+      let currentListType = null;
+
+      function flushList() {
+        if (currentList) {
+          container.appendChild(currentList);
+          currentList = null;
+          currentListType = null;
+        }
+      }
+
+      let paraLines = [];
+      function flushPara() {
+        if (paraLines.length) {
+          const p = document.createElement("p");
+          paraLines.forEach((ln, idx) => {
+            if (idx > 0) p.appendChild(document.createElement("br"));
+            appendFormattedInline(p, ln);
+          });
+          container.appendChild(p);
+          paraLines = [];
+        }
+      }
+
+      for (const rawLine of lines) {
+        const line = rawLine.trimEnd();
+        if (!line.trim()) {
+          flushPara();
+          flushList();
+          continue;
+        }
+
+        const ulMatch = line.match(/^\s*[-*]\s+(.*)$/);
+        const olMatch = line.match(/^\s*\d+\.\s+(.*)$/);
+
+        if (ulMatch || olMatch) {
+          flushPara();
+          const listType = ulMatch ? "ul" : "ol";
+          const itemText = (ulMatch || olMatch)[1];
+          if (!currentList || currentListType !== listType) {
+            flushList();
+            currentList = document.createElement(listType);
+            currentListType = listType;
+          }
+          const li = document.createElement("li");
+          appendFormattedInline(li, itemText);
+          currentList.appendChild(li);
+        } else {
+          flushList();
+          paraLines.push(line);
+        }
+      }
+
+      flushPara();
+      flushList();
+    }
+
+    function addMessage(text, type = "bot", sources = []) {
+      if (emptyState && emptyState.parentNode === chat) {
+        emptyState.remove();
+      }
+
+      const div = document.createElement("div");
+      div.className = `msg ${type}`;
+
+      if (type === "user") {
+        div.textContent = text;
+      } else {
+        const body = document.createElement("div");
+        body.className = "msg-body";
+        renderMarkdownLite(body, text);
+        div.appendChild(body);
+      }
+
+      if (type === "bot" && Array.isArray(sources) && sources.length > 0) {
+        const srcWrap = document.createElement("div");
+        srcWrap.className = "sources";
+
+        const lbl = document.createElement("span");
+        lbl.className = "sources-label";
+        lbl.textContent = "Sources:";
+        srcWrap.appendChild(lbl);
+
+        sources.forEach((s) => {
+          const tag = document.createElement("span");
+          tag.className = "source-tag";
+          tag.textContent = s;
+          srcWrap.appendChild(tag);
+        });
+
+        div.appendChild(srcWrap);
+      }
+
+      chat.appendChild(div);
+      chat.scrollTop = chat.scrollHeight;
+    }
+
+    function clearChat() {
+      chat.innerHTML = "";
+      if (!chat.children.length && emptyState) {
+        chat.appendChild(emptyState);
+      }
+    }
+
+    async function resetAll() {
+      if (isBusy) return;
+      isBusy = true;
+      syncControls();
+      setStatus("Resetting session...", { loading: true });
+
+      try {
+        const res = await fetch(`${API_URL}/reset`, { method: "POST" });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Failed to reset");
+
+        hasLoadedDocs = false;
+        renderFileChips([]);
+        pdfInput.value = "";
+        updateSelectionSummary();
+        clearChat();
+        setStatus("Cleared all PDFs and chat history.");
+      } catch (err) {
+        setStatus(`Error resetting: ${err.message}`, { error: true });
+      } finally {
+        isBusy = false;
+        syncControls();
+      }
+    }
+
+    async function uploadPDFs() {
+      if (isBusy) return;
+      if (!pdfInput.files || !pdfInput.files.length) {
+        setStatus("Please select one or more PDF files first.", { error: true });
+        return;
+      }
+
+      const formData = new FormData();
+      for (const file of pdfInput.files) {
+        formData.append("files", file);
+      }
+
+      isBusy = true;
+      syncControls();
+      setStatus("Extracting text, chunking (~500 chars), and building FAISS index...", { loading: true });
+
+      try {
+        const res = await fetch(`${API_URL}/upload`, {
+          method: "POST",
+          body: formData,
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Upload failed");
+
+        const files = data.files || [];
+        hasLoadedDocs = files.length > 0;
+        renderFileChips(files);
+        pdfInput.value = "";
+        updateSelectionSummary();
+
+        setStatus(`Indexed ${data.total_chunks} chunks across ${files.length} PDF(s).`);
+        addMessage(
+          `Loaded **${(data.added_files || []).join(", ")}**. Ask me anything from your notes!`,
+          "bot"
+        );
+      } catch (err) {
+        setStatus(`Error: ${err.message}`, { error: true });
+      } finally {
+        isBusy = false;
+        syncControls();
+        if (hasLoadedDocs) questionInput.focus();
+      }
+    }
+
+    async function askQuestion(e) {
+      e.preventDefault();
+      if (isBusy || !hasLoadedDocs) return;
+
+      const question = questionInput.value.trim();
+      if (!question) return;
+
+      addMessage(question, "user");
+      questionInput.value = "";
+      autoResize(questionInput);
+
+      isBusy = true;
+      askBtn.textContent = "Thinking...";
+      syncControls();
+
+      try {
+        const res = await fetch(`${API_URL}/ask`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ question }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Failed to get answer");
+
+        addMessage(data.answer, "bot", data.sources || []);
+      } catch (err) {
+        addMessage(`Error: ${err.message}`, "error");
+      } finally {
+        isBusy = false;
+        syncControls();
+        questionInput.focus();
+      }
+    }
+
+    syncControls();
+  </script>
+</body>
+</html>
+
+<!-- <!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chat With Your PDFs</title>
+  <style>
     * { box-sizing: border-box; }
     body {
       font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -304,4 +1010,4 @@
     }
   </script>
 </body>
-</html>
+</html> -->
