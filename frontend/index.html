@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chat With Your PDFs</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      max-width: 780px;
+      margin: 2rem auto;
+      padding: 0 1rem;
+      background: #f7f8fa;
+      color: #1a1a1a;
+    }
+    .card {
+      background: #fff;
+      border: 1.5px solid #1a1a1a;
+      border-radius: 10px;
+      padding: 1rem 1.25rem;
+      margin-bottom: 1rem;
+    }
+    .header-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+      margin-bottom: 0.65rem;
+    }
+    .row {
+      display: flex;
+      gap: 0.5rem;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    button {
+      background: #a7e3c4;
+      border: 1.5px solid #1a1a1a;
+      border-radius: 6px;
+      padding: 0.55rem 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.secondary {
+      background: #eef0f4;
+    }
+    button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+    #status {
+      margin-top: 0.55rem;
+      font-size: 0.9rem;
+      color: #444;
+    }
+    .file-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+      margin-top: 0.6rem;
+    }
+    .chip {
+      background: #e6f7ee;
+      border: 1px solid #1a1a1a;
+      border-radius: 999px;
+      padding: 0.2rem 0.65rem;
+      font-size: 0.82rem;
+      font-weight: 500;
+    }
+    #chat {
+      min-height: 260px;
+      max-height: 440px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+    .msg {
+      padding: 0.75rem 1rem;
+      border-radius: 8px;
+      line-height: 1.45;
+      white-space: pre-wrap;
+    }
+    .user {
+      background: #e8eefc;
+      align-self: flex-end;
+      max-width: 80%;
+    }
+    .bot {
+      background: #f2f4f7;
+      border: 1px solid #ddd;
+      align-self: flex-start;
+      max-width: 90%;
+    }
+    .sources {
+      margin-top: 0.5rem;
+      font-size: 0.82rem;
+      color: #2b593f;
+      font-weight: 600;
+    }
+    input[type="text"] {
+      flex: 1;
+      min-width: 200px;
+      padding: 0.6rem 0.75rem;
+      border: 1.5px solid #1a1a1a;
+      border-radius: 6px;
+      font-size: 1rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="header-row">
+      <h2 style="margin: 0;">Chat With Your PDFs</h2>
+      <div class="row">
+        <button type="button" class="secondary" id="clearChatBtn" onclick="clearChat()">Clear Chat</button>
+        <button type="button" class="secondary" id="resetAllBtn" onclick="resetAll()">Reset PDFs</button>
+      </div>
+    </div>
+
+    <div class="row">
+      <input type="file" id="pdfInput" accept="application/pdf" multiple />
+      <button type="button" id="uploadBtn" onclick="uploadPDFs()">Process PDF(s)</button>
+    </div>
+
+    <div id="status">Upload one or more PDFs to get started.</div>
+    <div id="fileList" class="file-list"></div>
+  </div>
+
+  <div class="card">
+    <div id="chat"></div>
+    <form class="row" style="margin-top: 0.75rem;" onsubmit="askQuestion(event)">
+      <input
+        type="text"
+        id="questionInput"
+        placeholder="Ask a question about your uploaded PDFs..."
+        disabled
+      />
+      <button type="submit" id="askBtn" disabled>Ask</button>
+    </form>
+  </div>
+
+  <script>
+    const pageUrl = new URL(window.location.href);
+    const API_URL =
+      pageUrl.protocol.startsWith("http:") && pageUrl.port === "8000"
+        ? pageUrl.origin
+        : "http://127.0.0.1:8000";
+
+    function setChatEnabled(enabled) {
+      document.getElementById("questionInput").disabled = !enabled;
+      document.getElementById("askBtn").disabled = !enabled;
+    }
+
+    async function readApiResponse(response) {
+      const body = await response.text();
+      let data;
+
+      try {
+        data = body.trim() ? JSON.parse(body) : null;
+      } catch {
+        const preview = body.trim().slice(0, 200);
+        throw new Error(
+          `Server returned a non-JSON response (HTTP ${response.status})` +
+          (preview ? `: ${preview}` : ". Check the backend terminal for errors.")
+        );
+      }
+
+      if (response.status === 405) {
+        throw new Error(
+          `HTTP 405 from ${response.url}. Make sure the backend is running on port 8000, then open http://127.0.0.1:8000/.`
+        );
+      }
+
+      if (data === null) {
+        throw new Error(
+          `Server returned an empty response (HTTP ${response.status}). Check the backend terminal for errors.`
+        );
+      }
+
+      if (!response.ok) {
+        throw new Error(data?.detail || `Request failed (HTTP ${response.status}).`);
+      }
+
+      return data;
+    }
+
+    function renderFileChips(files) {
+      const container = document.getElementById("fileList");
+      container.innerHTML = "";
+      files.forEach((name) => {
+        const span = document.createElement("span");
+        span.className = "chip";
+        span.textContent = name;
+        container.appendChild(span);
+      });
+    }
+
+    function addMessage(text, sender, sources = []) {
+      const chat = document.getElementById("chat");
+      const div = document.createElement("div");
+      div.className = `msg ${sender}`;
+      div.textContent = text;
+
+      if (sender === "bot" && sources.length > 0) {
+        const src = document.createElement("div");
+        src.className = "sources";
+        src.textContent = "Sources: " + sources.join(" • ");
+        div.appendChild(src);
+      }
+
+      chat.appendChild(div);
+      chat.scrollTop = chat.scrollHeight;
+    }
+
+    function clearChat() {
+      document.getElementById("chat").innerHTML = "";
+    }
+
+    async function resetAll() {
+      try {
+        const res = await fetch(`${API_URL}/reset`, { method: "POST" });
+        await readApiResponse(res);
+
+        clearChat();
+        renderFileChips([]);
+        document.getElementById("pdfInput").value = "";
+        setChatEnabled(false);
+        document.getElementById("status").textContent = "Cleared all PDFs and chat history.";
+      } catch (err) {
+        document.getElementById("status").textContent = "Error resetting: " + err.message;
+      }
+    }
+
+    async function uploadPDFs() {
+      const fileInput = document.getElementById("pdfInput");
+      const status = document.getElementById("status");
+      const btn = document.getElementById("uploadBtn");
+
+      if (!fileInput.files.length) {
+        status.textContent = "Please select one or more PDF files first.";
+        return;
+      }
+
+      const formData = new FormData();
+      for (const file of fileInput.files) {
+        formData.append("files", file);
+      }
+
+      btn.disabled = true;
+      status.textContent = "Chunking PDFs and updating FAISS index...";
+
+      try {
+        const res = await fetch(`${API_URL}/upload`, {
+          method: "POST",
+          body: formData,
+        });
+        const data = await readApiResponse(res);
+
+        renderFileChips(data.files || []);
+        status.textContent = `Active index has ${data.total_chunks} chunks across ${(data.files || []).length} PDF(s).`;
+        setChatEnabled(true);
+        addMessage(
+          `Added: ${(data.added_files || []).join(", ")}. Ask me anything from your loaded PDFs!`,
+          "bot"
+        );
+      } catch (err) {
+        status.textContent = "Error: " + err.message;
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function askQuestion(e) {
+      e.preventDefault();
+      const input = document.getElementById("questionInput");
+      const askBtn = document.getElementById("askBtn");
+      const question = input.value.trim();
+      if (!question) return;
+
+      addMessage(question, "user");
+      input.value = "";
+      setChatEnabled(false);
+      askBtn.textContent = "Thinking...";
+
+      try {
+        const res = await fetch(`${API_URL}/ask`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ question }),
+        });
+        const data = await readApiResponse(res);
+
+        addMessage(data.answer, "bot", data.sources || []);
+      } catch (err) {
+        addMessage("Error: " + err.message, "bot");
+      } finally {
+        askBtn.textContent = "Ask";
+        setChatEnabled(true);
+        input.focus();
+      }
+    }
+  </script>
+</body>
+</html>

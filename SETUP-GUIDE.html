@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PDF RAG Chat — Setup Guide</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: "Segoe UI", Arial, sans-serif;
+      color: #1f2937;
+      background: #f3f6fb;
+    }
+
+    body {
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 32px 20px 56px;
+      line-height: 1.65;
+    }
+
+    header, section, aside {
+      background: #fff;
+      border: 1px solid #dbe3ee;
+      border-radius: 12px;
+      padding: 22px 26px;
+      margin: 18px 0;
+    }
+
+    h1, h2 { line-height: 1.25; }
+    h1 { margin-top: 0; color: #173b70; }
+    h2 { color: #214f87; }
+    code {
+      font-family: Consolas, "Courier New", monospace;
+      overflow-wrap: anywhere;
+    }
+    pre {
+      overflow-x: auto;
+      padding: 16px;
+      border-radius: 8px;
+      background: #101827;
+      color: #f3f4f6;
+      line-height: 1.5;
+    }
+    pre code { overflow-wrap: normal; }
+    .note { border-left: 5px solid #2874c6; }
+    .warning { border-left: 5px solid #d88a16; }
+    .success { border-left: 5px solid #238456; }
+    .muted { color: #526174; }
+    a { color: #145da0; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>PDF RAG Chat — Setup Guide</h1>
+    <p>A record of the Python, dependency, and WSL setup completed for this project.</p>
+    <p class="muted">Project folder: <code>C:\Users\SANJANA\pdf-rag-chat</code></p>
+  </header>
+
+  <aside class="note">
+    <strong>Current working setup:</strong> Ubuntu in WSL, with the virtual environment at
+    <code>~/pdf-rag-chat-venv</code>. The imports for FAISS, regex, FastAPI, and
+    sentence-transformers were tested successfully there.
+  </aside>
+
+  <section>
+    <h2>Why Windows setup hit problems</h2>
+    <ol>
+      <li>
+        <code>python3</code> initially resolved to the Microsoft Store app-execution alias.
+        The Windows Python launcher, <code>py</code>, found Python 3.15.
+      </li>
+      <li>
+        Installing the requirements with Python 3.15 failed on <code>faiss-cpu</code>.
+        Using Python 3.14 allowed the requirements to install.
+      </li>
+      <li>
+        Windows Code Integrity then blocked FAISS's native extension
+        (<code>_swigfaiss.pyd</code>). The event identified the enforced
+        <code>VerifiedAndReputableDesktop</code> policy. This is separate from pip and
+        virtual-environment setup; do not disable Windows security policies to work around it.
+      </li>
+      <li>
+        WSL Ubuntu was installed as an alternative environment. Its Python 3.14 setup
+        needed the Ubuntu <code>python3.14-venv</code> package before a venv could be created.
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>Use the project in WSL (recommended)</h2>
+    <p>Open the Ubuntu terminal. The Windows project folder is available under
+      <code>/mnt/c</code>. Run:</p>
+    <pre><code>cd /mnt/c/Users/SANJANA/pdf-rag-chat
+python3.14 --version
+python3.14 -m venv ~/pdf-rag-chat-venv
+source ~/pdf-rag-chat-venv/bin/activate
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt</code></pre>
+
+    <h3>Configure the Gemini API key</h3>
+    <p>The backend reads <code>GEMINI_API_KEY</code> from a project-root file named
+      <code>.env</code>. Create it from the example and edit it locally:</p>
+    <pre><code>cp .env.example .env
+nano .env</code></pre>
+    <p>Set the line to <code>GEMINI_API_KEY=your_actual_key</code>, replacing the
+      placeholder with your own key. Do not put a real key in <code>.env.example</code>
+      or commit the <code>.env</code> file. Save in nano with Ctrl+O, Enter, then Ctrl+X.
+      Restart the backend after changing the key.</p>
+
+    <p>Verify the important imports:</p>
+    <pre><code>python -c "import faiss, regex, fastapi, sentence_transformers; print('All imports OK')"</code></pre>
+
+    <p class="success">When the environment is active, the prompt starts with
+      <code>(pdf-rag-chat-venv)</code>. To use it again in a later Ubuntu session:</p>
+    <pre><code>source ~/pdf-rag-chat-venv/bin/activate</code></pre>
+
+    <p>To leave the environment:</p>
+    <pre><code>deactivate</code></pre>
+
+    <p class="warning"><strong>Important:</strong> The WSL venv is separate from the Windows
+      <code>.venv</code>. Do not activate or use the Windows venv from Ubuntu.</p>
+  </section>
+
+  <section>
+    <h2>If venv creation says ensurepip is missing</h2>
+    <p>Install Ubuntu's venv support, then create the environment again:</p>
+    <pre><code>sudo apt update
+sudo apt install -y python3.14-venv
+cd /mnt/c/Users/SANJANA/pdf-rag-chat
+python3.14 -m venv --clear ~/pdf-rag-chat-venv
+source ~/pdf-rag-chat-venv/bin/activate</code></pre>
+    <p>Ubuntu may ask for your Linux password when using <code>sudo</code>. Password
+      characters are not displayed while typing.</p>
+  </section>
+
+  <section>
+    <h2>Windows setup notes</h2>
+    <p>Python 3.14 was installed on Windows because FAISS had no compatible package for
+      the initial Python 3.15 environment. To create or recreate the Windows venv:</p>
+    <pre><code>py -3.14 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt</code></pre>
+
+    <p>If PowerShell says script execution is disabled, allow activation only in the
+      current PowerShell window, then activate:</p>
+    <pre><code>Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+.\.venv\Scripts\Activate.ps1</code></pre>
+
+    <p class="warning">Windows installed the packages, but Code Integrity blocked native
+      extensions when imports were tested. Use WSL for FAISS-dependent work instead of
+      weakening Windows Code Integrity settings.</p>
+  </section>
+
+  <section>
+    <h2>WSL installation (already completed)</h2>
+    <p>For reference, the Ubuntu installation command was:</p>
+    <pre><code>wsl --install -d Ubuntu</code></pre>
+    <p>Ubuntu's first launch asked for a Linux username and password, followed by an
+      optional Canonical metrics prompt. Choosing <code>Y</code> or <code>n</code> for that
+      prompt does not affect Windows or the project.</p>
+  </section>
+
+  <section>
+    <h2>GitHub workflow</h2>
+    <p>The local project is connected to
+      <a href="https://github.com/sanjana19991118/ChatWithYourPdfs">ChatWithYourPdfs</a>.
+      Review changes before committing and pushing:</p>
+    <pre><code>git status
+git add path/to/changed-file
+git diff --cached
+git commit -m "Describe the change"
+git push</code></pre>
+    <p>The repository ignores <code>.venv</code> and <code>.env</code>. Do not commit
+      credentials or local environment folders.</p>
+  </section>
+
+  <aside class="warning">
+    <strong>Project status note:</strong> The repository was published as a scaffold.
+    At the time this guide was written, <code>backend/app.py</code> was still a partial
+    snippet and <code>frontend/index.html</code> was empty. Installing dependencies alone
+    does not make the application complete or start it.
+  </aside>
+</body>
+</html>
