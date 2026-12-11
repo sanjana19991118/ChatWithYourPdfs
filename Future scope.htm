@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chat With Your PDFs — RAG Pipeline Overview</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --surface: #ffffff;
+      --surface-subtle: #f1f4f8;
+      --ink: #14181f;
+      --muted: #4b5563;
+      --border: #14181f;
+      --accent: #9ce0be;
+      --accent-soft: #e6f7ee;
+      --blue-soft: #e3ecff;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 2rem 1rem 3rem;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.6;
+    }
+
+    .container {
+      max-width: 820px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      padding: 1.35rem 1.5rem;
+      box-shadow: 0 3px 0 var(--border);
+    }
+
+    .hero {
+      background: var(--accent-soft);
+    }
+
+    .tag {
+      display: inline-block;
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      background: var(--accent);
+      border: 1.5px solid var(--border);
+      border-radius: 999px;
+      padding: 0.2rem 0.7rem;
+      margin-bottom: 0.65rem;
+    }
+
+    h1 {
+      margin: 0 0 0.45rem;
+      font-size: 1.65rem;
+      letter-spacing: -0.02em;
+    }
+
+    h2 {
+      margin: 0 0 0.75rem;
+      font-size: 1.15rem;
+      letter-spacing: -0.01em;
+    }
+
+    p {
+      margin: 0 0 0.75rem;
+    }
+
+    p:last-child {
+      margin-bottom: 0;
+    }
+
+    .lead {
+      font-size: 1.02rem;
+      color: #1f2937;
+    }
+
+    ul {
+      margin: 0.25rem 0 0;
+      padding-left: 1.25rem;
+    }
+
+    li {
+      margin-bottom: 0.6rem;
+    }
+
+    li:last-child {
+      margin-bottom: 0;
+    }
+
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.88em;
+      background: var(--surface-subtle);
+      border: 1px solid #d1d5db;
+      padding: 0.1rem 0.35rem;
+      border-radius: 4px;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 1rem;
+    }
+
+    .pill-box {
+      background: var(--surface-subtle);
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      padding: 1rem 1.1rem;
+    }
+
+    .pill-box.highlight {
+      background: var(--blue-soft);
+    }
+
+    .pill-box h3 {
+      margin: 0 0 0.45rem;
+      font-size: 1rem;
+    }
+
+    .footer {
+      text-align: center;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <section class="card hero">
+      <span class="tag">Architecture Confirmation</span>
+      <h1>Is This Really a RAG Pipeline?</h1>
+      <p class="lead">
+        <strong>Yes, this is genuinely a RAG (Retrieval-Augmented Generation) pipeline.</strong> Even though it is lightweight and avoids heavy orchestration frameworks like LangChain or LlamaIndex, it implements every core stage of classic RAG.
+      </p>
+    </section>
+
+    <section class="card">
+      <h2>Why It Counts as Real RAG</h2>
+      <ul>
+        <li>
+          <strong>Retrieval:</strong> Your backend converts PDF chunks into normalized vector embeddings with <code>all-MiniLM-L6-v2</code> and searches <code>FAISS</code> (<code>IndexFlatIP</code>) to pull the top 3 relevant passages for a question.
+        </li>
+        <li>
+          <strong>Augmentation:</strong> Instead of asking Gemini from model memory alone, those retrieved passages are injected directly into the prompt as grounding context.
+        </li>
+        <li>
+          <strong>Generation:</strong> Gemini reads the provided excerpts and generates an answer tied strictly to them, complete with file and page citations.
+        </li>
+      </ul>
+    </section>
+
+    <section class="card">
+      <h2>Where It Sits on the RAG Spectrum</h2>
+      <div class="grid">
+        <div class="pill-box highlight">
+          <h3>What It Is</h3>
+          <p>
+            A clean, <strong>Naive / Basic RAG</strong> pipeline—ideal for learning the mechanics, keeping latency low, and presenting a clear, understandable portfolio project.
+          </p>
+        </div>
+        <div class="pill-box">
+          <h3>What Production RAG Adds</h3>
+          <p>
+            Advanced production systems often add hybrid keyword + vector search, reranking, citation verification, or persistent vector storage on disk/database rather than keeping the index in memory.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <footer class="footer">
+      Chat With Your PDFs • FastAPI + SentenceTransformers + FAISS + Gemini
+    </footer>
+  </main>
+</body>
+</html>
