@@ -123,6 +123,25 @@ nano .env</code></pre>
   </section>
 
   <section>
+    <h2>Start the app in WSL</h2>
+    <p>From Windows PowerShell or Git Bash, open Ubuntu:</p>
+    <pre><code>wsl -d Ubuntu</code></pre>
+    <p>Then, in the Ubuntu terminal, go to the project, activate the environment, and start FastAPI:</p>
+    <pre><code>cd /mnt/c/Users/SANJANA/pdf-rag-chat
+source ~/pdf-rag-chat-venv/bin/activate
+python -m uvicorn backend.app:app --reload</code></pre>
+    <p>Open <a href="http://127.0.0.1:8000/">http://127.0.0.1:8000/</a> in your browser.
+      Keep the Ubuntu terminal open while using the app. Stop the server with Ctrl+C.</p>
+
+    <h3>If FastAPI says python-multipart is missing</h3>
+    <p>The dependency is listed in <code>requirements.txt</code>, so a fresh requirements
+      install includes it. If this venv was installed before it was added, install it once:</p>
+    <pre><code>source ~/pdf-rag-chat-venv/bin/activate
+python -m pip install python-multipart</code></pre>
+    <p>Restart Uvicorn after installing. Do not run this install command twice.</p>
+  </section>
+
+  <section>
     <h2>If venv creation says ensurepip is missing</h2>
     <p>Install Ubuntu's venv support, then create the environment again:</p>
     <pre><code>sudo apt update
@@ -176,10 +195,9 @@ git push</code></pre>
   </section>
 
   <aside class="warning">
-    <strong>Project status note:</strong> The repository was published as a scaffold.
-    At the time this guide was written, <code>backend/app.py</code> was still a partial
-    snippet and <code>frontend/index.html</code> was empty. Installing dependencies alone
-    does not make the application complete or start it.
+    <strong>Project status note:</strong> Starting the server requires the WSL environment
+    to be active and all dependencies installed. The Gemini API key must be configured
+    locally in the project-root <code>.env</code> file for question answering.
   </aside>
 </body>
 </html>

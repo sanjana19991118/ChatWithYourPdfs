@@ -5,7 +5,6 @@ requires-python = ">=3.12"
 dependencies = [
   "fastapi",
   "pypdf",
-  "sentence-transformers",
   "faiss-cpu",
   "numpy",
   "google-genai",
