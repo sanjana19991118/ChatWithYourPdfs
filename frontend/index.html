@@ -420,7 +420,8 @@
     const isLocalHost = ["localhost", "127.0.0.1"].includes(pageUrl.hostname);
     const API_URL = isLocalHost
       ? "http://127.0.0.1:8000"
-      : pageUrl.origin;
+      : "https://chatwithyourpdfs.onrender.com";
+      // : pageUrl.origin;
 
     async function readApiResponse(response) {
       const body = await response.text();
