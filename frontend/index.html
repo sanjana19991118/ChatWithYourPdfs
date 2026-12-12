@@ -20,7 +20,8 @@
       --danger-ink: #8f1d1d;
     }
 
-    * {
+    /* [CHANGE 1] Fixed invalid "- {" selector so box-sizing applies to all elements */
+    *, *::before, *::after {
       box-sizing: border-box;
     }
 
@@ -421,8 +422,8 @@
     const API_URL = isLocalHost
       ? "http://127.0.0.1:8000"
       : "https://chatwithyourpdfs.onrender.com";
-      // : pageUrl.origin;
 
+    // [CHANGE 2] Replaced raw HTTP/URL/body-preview error text with user-friendly messages
     async function readApiResponse(response) {
       const body = await response.text();
       let data;
@@ -430,23 +431,20 @@
       try {
         data = body.trim() ? JSON.parse(body) : null;
       } catch {
-        const preview = body.trim().slice(0, 200);
         throw new Error(
-          `Server returned a non-JSON response (HTTP ${response.status}) from ${response.url}` +
-          (preview ? `: ${preview}` : ". Check the backend or deployment logs.")
+          "The server is temporarily busy or waking up. Please wait a few seconds and try again."
         );
       }
 
       if (data === null) {
         throw new Error(
-          `Server returned an empty response (HTTP ${response.status}) from ${response.url}. ` +
-          "Check that the API route is deployed and the backend is running."
+          "No response received from the server. Please try again in a moment."
         );
       }
 
       if (!response.ok) {
         throw new Error(
-          data?.detail || `Request failed (HTTP ${response.status}) from ${response.url}.`
+          data?.detail || "Something went wrong while processing your request. Please try again."
         );
       }
 
@@ -748,7 +746,9 @@
           "bot"
         );
       } catch (err) {
-        setStatus(`Error: ${err.message}`, { error: true });
+        // [CHANGE 3] Show clean message without "Error:" prefix and surface it in the chat box too
+        setStatus(err.message, { error: true });
+        addMessage(err.message, "error");
       } finally {
         isBusy = false;
         syncControls();
@@ -782,7 +782,8 @@
 
         addMessage(data.answer, "bot", data.sources || []);
       } catch (err) {
-        addMessage(`Error: ${err.message}`, "error");
+        // [CHANGE 4] Show clean backend/quota message without duplicating "Error:"
+        addMessage(err.message, "error");
       } finally {
         isBusy = false;
         isAsking = false;

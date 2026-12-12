@@ -1,6 +1,7 @@
 from io import BytesIO
 import os
 from pathlib import Path
+import time  # [CHANGE 1]
 
 from dotenv import load_dotenv
 import faiss
@@ -8,6 +9,7 @@ from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from google import genai
+from google.genai.errors import ClientError  # [CHANGE 1]
 import numpy as np
 from pydantic import BaseModel
 from pypdf import PdfReader
@@ -40,6 +42,34 @@ class QuestionRequest(BaseModel):
     question: str
 
 
+# [CHANGE 2] Added friendly_gemini_error to map 429 / daily quota / API errors to user-friendly messages
+def friendly_gemini_error(exc: ClientError, action: str) -> HTTPException:
+    raw = str(exc)
+    is_rate_limit = exc.code == 429 or "RESOURCE_EXHAUSTED" in raw
+    is_daily = "PerDay" in raw or "per day" in raw.lower()
+
+    if is_rate_limit and is_daily:
+        return HTTPException(
+            status_code=429,
+            detail=(
+                "Daily AI quota reached for this demo. "
+                "Please try again later once the daily limit resets."
+            ),
+        )
+    if is_rate_limit:
+        return HTTPException(
+            status_code=429,
+            detail=(
+                "Too many requests right now. "
+                "Please wait about 30 seconds and try again."
+            ),
+        )
+    return HTTPException(
+        status_code=502,
+        detail=f"Unable to {action} right now. Please try again shortly.",
+    )
+
+
 def chunk_text(text: str, size: int = 500, overlap: int = 75) -> list[str]:
     cleaned = " ".join(text.split())
     if not cleaned:
@@ -67,14 +97,30 @@ def embed_texts(texts: list[str]) -> np.ndarray:
     batch_size = 50
     all_vecs: list[list[float]] = []
 
+    # [CHANGE 3] Added burst-rate retry (skipping retries on daily quota) and friendly error handling
+    max_retries = 2
     for i in range(0, len(texts), batch_size):
         batch = texts[i : i + batch_size]
-        result = client.models.embed_content(
-            model=EMBEDDING_MODEL,
-            contents=batch,
-        )
-        for emb in result.embeddings:
-            all_vecs.append(emb.values)
+        attempt = 0
+
+        while True:
+            try:
+                result = client.models.embed_content(
+                    model=EMBEDDING_MODEL,
+                    contents=batch,
+                )
+                for emb in result.embeddings:
+                    all_vecs.append(emb.values)
+                break
+            except ClientError as exc:
+                raw = str(exc)
+                is_rate_limit = exc.code == 429 or "RESOURCE_EXHAUSTED" in raw
+                is_daily = "PerDay" in raw or "per day" in raw.lower()
+                if is_rate_limit and not is_daily and attempt < max_retries:
+                    attempt += 1
+                    time.sleep(min(20, 5 * (2 ** (attempt - 1))))
+                    continue
+                raise friendly_gemini_error(exc, "process PDF embeddings") from exc
 
     vecs = np.array(all_vecs, dtype=np.float32)
     norms = np.linalg.norm(vecs, axis=1, keepdims=True)
@@ -115,10 +161,15 @@ Excerpts:
 
 Question: {question}"""
 
-    response = client.models.generate_content(
-        model=GENERATION_MODEL,
-        contents=prompt,
-    )
+    # [CHANGE 4] Wrapped generate_content in try/except ClientError to return friendly JSON errors
+    try:
+        response = client.models.generate_content(
+            model=GENERATION_MODEL,
+            contents=prompt,
+        )
+    except ClientError as exc:
+        raise friendly_gemini_error(exc, "generate an answer") from exc
+
     return response.text or "No response generated."
 
 
