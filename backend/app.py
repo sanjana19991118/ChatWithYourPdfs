@@ -1,5 +1,4 @@
 from io import BytesIO
-import logging
 import os
 from pathlib import Path
 
@@ -9,19 +8,17 @@ from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from google import genai
-from google.genai.errors import APIError
 import numpy as np
 from pydantic import BaseModel
 from pypdf import PdfReader
-from sentence_transformers import SentenceTransformer
 
-logger = logging.getLogger(__name__)
-
-# Load environment variables from .env in the project root
 load_dotenv()
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 FRONTEND_FILE = BASE_DIR / "frontend" / "index.html"
+
+EMBEDDING_MODEL = "gemini-embedding-001"
+GENERATION_MODEL = "gemini-4-hydrogen"
 
 app = FastAPI(title="Chat With Your PDFs")
 
@@ -32,14 +29,9 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Load embedding model once at startup
-model = SentenceTransformer("all-MiniLM-L6-v2")
-
-# Initialize Gemini client (picks up GEMINI_API_KEY from environment / .env)
 api_key = os.getenv("GEMINI_API_KEY")
 client = genai.Client(api_key=api_key) if api_key else None
 
-# Store chunks per filename so users can add multiple PDFs or reset
 docs_by_file: dict[str, list[dict]] = {}
 store = {"index": None, "chunks": []}
 
@@ -63,6 +55,33 @@ def chunk_text(text: str, size: int = 500, overlap: int = 75) -> list[str]:
     return chunks
 
 
+def embed_texts(texts: list[str]) -> np.ndarray:
+    if client is None:
+        raise HTTPException(
+            status_code=500,
+            detail="GEMINI_API_KEY is not set. Add it to Render Environment Variables.",
+        )
+    if not texts:
+        return np.empty((0, 0), dtype=np.float32)
+
+    batch_size = 50
+    all_vecs: list[list[float]] = []
+
+    for i in range(0, len(texts), batch_size):
+        batch = texts[i : i + batch_size]
+        result = client.models.embed_content(
+            model=EMBEDDING_MODEL,
+            contents=batch,
+        )
+        for emb in result.embeddings:
+            all_vecs.append(emb.values)
+
+    vecs = np.array(all_vecs, dtype=np.float32)
+    norms = np.linalg.norm(vecs, axis=1, keepdims=True)
+    norms = np.where(norms == 0, 1.0, norms)
+    return vecs / norms
+
+
 def rebuild_index() -> None:
     all_chunks = [item for items in docs_by_file.values() for item in items]
     store["chunks"] = all_chunks
@@ -72,7 +91,7 @@ def rebuild_index() -> None:
         return
 
     texts = [c["text"] for c in all_chunks]
-    vecs = model.encode(texts, normalize_embeddings=True).astype(np.float32)
+    vecs = embed_texts(texts)
     index = faiss.IndexFlatIP(vecs.shape[1])
     index.add(vecs)
     store["index"] = index
@@ -82,7 +101,7 @@ def generate_answer(question: str, context_chunks: list[dict]) -> str:
     if client is None:
         raise HTTPException(
             status_code=500,
-            detail="GEMINI_API_KEY is not set. Add it to your .env file and restart the server.",
+            detail="GEMINI_API_KEY is not set. Add it to Render Environment Variables.",
         )
 
     context = "\n\n".join(
@@ -96,25 +115,17 @@ Excerpts:
 
 Question: {question}"""
 
-    try:
-        response = client.models.generate_content(
-            model="gemini-3.8-flash",
-            contents=prompt,
-        )
-    except APIError as exc:
-        logger.exception("Gemini API request failed")
-        raise HTTPException(
-            status_code=502,
-            detail=f"Gemini API request failed: {exc}",
-        ) from exc
-
+    response = client.models.generate_content(
+        model=GENERATION_MODEL,
+        contents=prompt,
+    )
     return response.text or "No response generated."
 
 
 @app.get("/")
 async def serve_ui():
     if not FRONTEND_FILE.exists():
-        raise HTTPException(status_code=404, detail="frontend/index.html not found.")
+        return {"status": "ok", "message": "API running. Frontend is hosted separately."}
     return FileResponse(FRONTEND_FILE)
 
 
@@ -174,7 +185,7 @@ async def ask_question(payload: QuestionRequest):
     if not question:
         raise HTTPException(status_code=400, detail="Question cannot be empty.")
 
-    q = model.encode([question], normalize_embeddings=True).astype(np.float32)
+    q = embed_texts([question])
     k = min(3, len(store["chunks"]))
     _, ids = store["index"].search(q, k)
 
